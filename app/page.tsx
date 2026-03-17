@@ -16,6 +16,11 @@ import { Leaf, Menu, Search, Sparkles, Shield, Zap, X, Loader2 } from "lucide-re
 export default function HomePage() {
   const [showScanner, setShowScanner] = useState(false)
   const [scannedProduct, setScannedProduct] = useState<Product | null>(null)
+  const [alternatives, setAlternatives] = useState<Product[]>([])
+  const [analysisData, setAnalysisData] = useState<{
+    summary: string
+    recommendations: string[]
+  } | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,6 +40,8 @@ export default function HomePage() {
 
       if (data.success && data.data.product) {
         setScannedProduct(data.data.product)
+        setAlternatives(data.data.alternatives || [])
+        setAnalysisData(data.data.analysis || null)
       } else {
         setError(data.error?.message || "Product not found")
         setTimeout(() => setError(null), 5000)
@@ -54,6 +61,8 @@ export default function HomePage() {
 
   const handleCloseResult = () => {
     setScannedProduct(null)
+    setAlternatives([])
+    setAnalysisData(null)
   }
 
   // Debounced search
@@ -83,8 +92,10 @@ export default function HomePage() {
     return () => clearTimeout(timeoutId)
   }, [searchQuery])
 
-  const handleProductClick = (product: Product) => {
+  const handleProductClick = (product: Product & { _analysis?: { summary: string; recommendations: string[] } }) => {
     setScannedProduct(product)
+    setAlternatives([]) // Search results don't have alternatives
+    setAnalysisData(product._analysis || null)
     setShowSearchResults(false)
     setSearchQuery("")
   }
@@ -103,7 +114,8 @@ export default function HomePage() {
       {/* Scan Result Modal */}
       {scannedProduct && (
         <ScanResult
-          product={scannedProduct}
+          product={scannedProduct ? { ...scannedProduct, _analysis: analysisData || undefined } : scannedProduct}
+          alternatives={alternatives}
           onSave={handleSaveProduct}
           onClose={handleCloseResult}
         />

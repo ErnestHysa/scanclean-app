@@ -8,14 +8,20 @@
 
 import Image from "next/image"
 import { Product } from "@/types"
-import { AlertTriangle, CheckCircle, Leaf, ShoppingBag, X } from "lucide-react"
+import { AlertTriangle, CheckCircle, Leaf, ShoppingBag, X, Sparkles, TrendingDown } from "lucide-react"
 import { getHealthGrade, formatCurrency } from "@/lib/utils"
 
 interface ScanResultProps {
-  product: Product
+  product: Product & {
+    _analysis?: {
+      summary: string
+      recommendations: string[]
+    }
+  }
   onSave?: () => void
   onClose?: () => void
   onViewAlternatives?: () => void
+  alternatives?: Product[]
 }
 
 export function ScanResult({
@@ -23,11 +29,19 @@ export function ScanResult({
   onSave,
   onClose,
   onViewAlternatives,
+  alternatives = [],
 }: ScanResultProps) {
   const healthGrade = getHealthGrade(product.health_score)
   const severeFlags = product.flags.filter(f => f.severity === "severe" || f.severity === "high")
   const moderateFlags = product.flags.filter(f => f.severity === "moderate")
   const mildFlags = product.flags.filter(f => f.severity === "mild")
+
+  // Get analysis data from either _analysis (search results) or scan API response
+  const analysisSummary = product._analysis?.summary || ""
+  const recommendations = product._analysis?.recommendations || []
+
+  // Better alternatives filter (healthier than current product)
+  const betterAlternatives = alternatives.filter(a => a.health_score > product.health_score).slice(0, 3)
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm">
@@ -177,13 +191,131 @@ export function ScanResult({
               </div>
             )}
 
+            {/* Analysis Summary */}
+            {analysisSummary && (
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                <div className="flex items-start gap-2">
+                  <Sparkles className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-blue-900">Analysis Summary</p>
+                    <p className="text-sm text-blue-700 mt-1">{analysisSummary}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Recommendations */}
+            {recommendations.length > 0 && (
+              <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl">
+                <div className="flex items-start gap-2">
+                  <TrendingDown className="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="font-semibold text-purple-900">Recommendations</p>
+                    <ul className="mt-2 space-y-1">
+                      {recommendations.map((rec, i) => (
+                        <li key={i} className="text-sm text-purple-700 flex items-start gap-2">
+                          <span className="text-purple-500">•</span>
+                          <span>{rec}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Nutrition Information */}
+            <div>
+              <h3 className="font-semibold text-gray-900 mb-3">Nutrition Information</h3>
+              <div className="grid grid-cols-4 gap-2 text-center">
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Calories</p>
+                  <p className="font-bold text-gray-900">{Math.round(product.nutrition_info.calories)}</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Protein</p>
+                  <p className="font-bold text-gray-900">{product.nutrition_info.protein}g</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Carbs</p>
+                  <p className="font-bold text-gray-900">{product.nutrition_info.carbs}g</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Fat</p>
+                  <p className="font-bold text-gray-900">{product.nutrition_info.fat}g</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Fiber</p>
+                  <p className="font-bold text-gray-900">{product.nutrition_info.fiber}g</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Sugar</p>
+                  <p className={`font-bold ${product.nutrition_info.sugar > 10 ? "text-red-600" : "text-gray-900"}`}>
+                    {product.nutrition_info.sugar}g
+                  </p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Sodium</p>
+                  <p className="font-bold text-gray-900">{product.nutrition_info.sodium}g</p>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-xl">
+                  <p className="text-xs text-gray-500">Sat Fat</p>
+                  <p className="font-bold text-gray-900">{product.nutrition_info.saturated_fat}g</p>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 mt-2 text-center">Per {product.nutrition_info.serving_size}</p>
+            </div>
+
             {/* Ingredients List */}
             {product.ingredients.length > 0 && (
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">Ingredients</h3>
+                <h3 className="font-semibold text-gray-900 mb-2">Ingredients ({product.ingredients.length})</h3>
                 <p className="text-sm text-gray-600 line-clamp-3">
                   {product.ingredients.join(", ")}
                 </p>
+              </div>
+            )}
+
+            {/* Better Alternatives */}
+            {betterAlternatives.length > 0 && (
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <Leaf className="w-5 h-5 text-green-600" />
+                  Healthier Alternatives
+                </h3>
+                <div className="space-y-2">
+                  {betterAlternatives.map((alt) => (
+                    <div
+                      key={alt.id}
+                      className="p-3 bg-green-50 border border-green-200 rounded-xl flex items-center gap-3"
+                    >
+                      {alt.image_url ? (
+                        <Image
+                          src={alt.image_url}
+                          alt={alt.name}
+                          width={48}
+                          height={48}
+                          className="w-12 h-12 rounded-lg object-cover flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                          <Leaf className="w-6 h-6 text-green-600" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-gray-900 text-sm">{alt.name}</p>
+                        <p className="text-xs text-gray-500">{alt.brand}</p>
+                      </div>
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm ${
+                        alt.health_score >= 75 ? "bg-green-500" :
+                        alt.health_score >= 50 ? "bg-yellow-500" :
+                        "bg-red-500"
+                      }`}>
+                        {Math.round(alt.health_score)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

@@ -23,7 +23,7 @@
       "short_name": "Scan",
       "description": "Scan a product barcode",
       "url": "/?scanner=true",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
     }
   ]
 }

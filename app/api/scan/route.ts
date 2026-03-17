@@ -12,7 +12,7 @@ import { getProductByBarcode, getSimilarProducts, parseIngredients } from "@/lib
 import { analyzeIngredients } from "@/lib/openrouter"
 import { Product, IngredientFlag, FlagType } from "@/types"
 
-export const runtime = "edge"
+export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
@@ -70,10 +70,21 @@ export async function GET(request: NextRequest) {
     }
 
     if (ingredients.length > 0) {
-      analysis = await analyzeIngredients(
-        ingredients,
-        offProduct.product.product_name || "Unknown Product"
-      )
+      try {
+        analysis = await analyzeIngredients(
+          ingredients,
+          offProduct.product.product_name || "Unknown Product"
+        )
+      } catch (analysisError) {
+        console.error("Analysis error:", analysisError)
+        // Use fallback analysis
+        analysis = {
+          score: 50,
+          flags: [],
+          summary: "Unable to analyze ingredients.",
+          recommendations: [],
+        }
+      }
     } else {
       analysis = {
         score: 50,
@@ -165,6 +176,11 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error("Scan API error:", error)
+    // Log more details for debugging
+    if (error instanceof Error) {
+      console.error("Error message:", error.message)
+      console.error("Error stack:", error.stack)
+    }
     return NextResponse.json(
       {
         success: false,

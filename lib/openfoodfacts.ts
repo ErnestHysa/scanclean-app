@@ -68,7 +68,9 @@ export async function getProductByBarcode(
 
     const data = await response.json()
 
-    if (data.status === 0) {
+    // Open Food Facts V2 API returns product directly if found
+    // If product field is missing or empty, product not found
+    if (!data.product || Object.keys(data.product).length === 0) {
       return null
     }
 
@@ -81,6 +83,7 @@ export async function getProductByBarcode(
 
 /**
  * Search products by name
+ * Note: Search API returns products in a different format than product lookup
  */
 export async function searchProductsByName(
   query: string,
@@ -95,16 +98,6 @@ export async function searchProductsByName(
       page: page.toString(),
       page_size: pageSize.toString(),
       json: "1",
-      fields: [
-        "code",
-        "product_name",
-        "brands",
-        "image_url",
-        "ingredients_text",
-        "nutriments",
-        "categories_tags",
-        "nutrisense_score",
-      ].join(","),
     })
 
     const response = await fetch(
@@ -122,8 +115,24 @@ export async function searchProductsByName(
 
     const data = await response.json()
 
+    // Transform search results to match OFFProduct structure
+    const products = (data.products || []).map((p: Record<string, unknown>) => ({
+      code: p.code,
+      product: {
+        product_name: p.product_name,
+        brands: p.brands,
+        image_url: p.image_url,
+        ingredients_text: p.ingredients_text,
+        nutriments: p.nutriments || {},
+        categories_tags: p.categories_tags || [],
+        nutrisense_score: p.nutrisense_score || p.nutrisense_grade,
+      },
+      status: 1,
+      status_verbose: "product found",
+    }))
+
     return {
-      products: data.products || [],
+      products,
       page: data.page || 1,
       pages: data.pages || 1,
     }
@@ -135,12 +144,25 @@ export async function searchProductsByName(
 
 /**
  * Get similar products (same category)
+ * Note: OFF similar endpoint is unreliable, returning empty array
+ * @param barcode - Product barcode for future similar products lookup
+ * @param limit - Maximum number of similar products to return
  */
 export async function getSimilarProducts(
   barcode: string,
   limit = 5
 ): Promise<OFFProduct[]> {
   try {
+    // Parameters used for future implementation
+    void barcode
+    void limit
+
+    // The similar products endpoint is not reliable
+    // For now, return empty array - this can be enhanced later
+    // by searching products in the same category
+    return []
+
+    /* Future implementation using category search:
     const response = await fetch(
       `${OFF_API_V2_URL}/product/${barcode}/similar`,
       {
@@ -156,7 +178,15 @@ export async function getSimilarProducts(
     }
 
     const data = await response.json()
-    return (data.products || []).slice(0, limit)
+
+    // Check if response contains products array
+    if (data.products && Array.isArray(data.products)) {
+      return data.products.slice(0, limit)
+    }
+
+    // If not, return empty array
+    return []
+    */
   } catch (error) {
     console.error("OFF similar products error:", error)
     return []

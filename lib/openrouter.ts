@@ -74,6 +74,12 @@ export async function analyzeIngredients(
   summary: string
   recommendations: string[]
 }> {
+  // Check if OpenRouter API key is available
+  if (!OPENROUTER_API_KEY || OPENROUTER_API_KEY === "your_openrouter_api_key") {
+    console.log("No OpenRouter API key, using rule-based analysis")
+    return ruleBasedAnalysis(ingredients)
+  }
+
   const client = createOpenRouterClient()
 
   const prompt = `You are a nutrition expert analyzing food ingredients for health-conscious consumers.
@@ -146,12 +152,27 @@ function ruleBasedAnalysis(ingredients: string[]) {
 
   for (const ingredient of ingredients) {
     const upperIngredient = ingredient.toUpperCase()
+    const originalIngredient = ingredient // Keep original for display
 
-    // Check for artificial dyes
+    // Direct sugar check (common form)
+    if (upperIngredient === "SUGAR" || upperIngredient.includes("SUGAR")) {
+      flags.push({
+        ingredient: originalIngredient,
+        type: "Added Sugar",
+        severity: "moderate",
+        description: `Added sugar contributes to blood sugar spikes and empty calories.`,
+      })
+      score -= 5
+      continue
+    }
+
+    // Check for artificial dyes (including E-codes)
     for (const dye of KNOWN_ADDITIVES.artificial_dyes) {
-      if (upperIngredient.includes(dye.toUpperCase())) {
+      if (upperIngredient.includes(dye.toUpperCase()) ||
+          upperIngredient.includes(dye.toUpperCase().replace("E", "E")) ||
+          (dye.startsWith("E") && upperIngredient.includes(dye.toUpperCase()))) {
         flags.push({
-          ingredient,
+          ingredient: originalIngredient,
           type: "Artificial Dye",
           severity: "high",
           description: `${dye} is an artificial food dye linked to hyperactivity in children and other health concerns.`,
@@ -165,7 +186,7 @@ function ruleBasedAnalysis(ingredients: string[]) {
     for (const sugar of KNOWN_ADDITIVES.added_sugars) {
       if (upperIngredient.includes(sugar.toUpperCase())) {
         flags.push({
-          ingredient,
+          ingredient: originalIngredient,
           type: "Added Sugar",
           severity: "moderate",
           description: `${sugar} is an added sugar that contributes to blood sugar spikes.`,
@@ -179,7 +200,7 @@ function ruleBasedAnalysis(ingredients: string[]) {
     for (const preservative of KNOWN_ADDITIVES.preservatives) {
       if (upperIngredient.includes(preservative.toUpperCase())) {
         flags.push({
-          ingredient,
+          ingredient: originalIngredient,
           type: "Preservative",
           severity: "moderate",
           description: `${preservative} is a preservative with potential health concerns at high levels.`,
@@ -193,7 +214,7 @@ function ruleBasedAnalysis(ingredients: string[]) {
     for (const upf of KNOWN_ADDITIVES.ultra_processed_indicators) {
       if (upperIngredient.includes(upf.toUpperCase())) {
         flags.push({
-          ingredient,
+          ingredient: originalIngredient,
           type: "Ultra-Processed Indicator",
           severity: "mild",
           description: `${upf} is often found in ultra-processed foods.`,
@@ -201,6 +222,28 @@ function ruleBasedAnalysis(ingredients: string[]) {
         score -= 3
         break
       }
+    }
+
+    // Check for phosphoric acid specifically
+    if (upperIngredient.includes("PHOSPHORIC ACID")) {
+      flags.push({
+        ingredient: originalIngredient,
+        type: "Acidulant",
+        severity: "mild",
+        description: "Phosphoric acid can affect bone health when consumed in excess.",
+      })
+      score -= 3
+    }
+
+    // Check for caffeine
+    if (upperIngredient.includes("CAFFEINE")) {
+      flags.push({
+        ingredient: originalIngredient,
+        type: "Stimulant",
+        severity: "mild",
+        description: "Caffeine is a stimulant that can affect sleep and anxiety levels.",
+      })
+      score -= 2
     }
   }
 

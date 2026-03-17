@@ -51,9 +51,9 @@ export const metadata: Metadata = {
     siteName: "ScanClean",
     images: [
       {
-        url: "/og-image.png",
-        width: 1200,
-        height: 630,
+        url: "/icon.svg",
+        width: 512,
+        height: 512,
         alt: "ScanClean - Healthy Grocery Scanner",
       },
     ],
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     title: "ScanClean - Healthy Grocery Scanner",
     description:
       "Instantly identify additives, hidden sugars, and ultra-processed ingredients in your groceries.",
-    images: ["/og-image.png"],
+    images: ["/icon.svg"],
     creator: "@scanclean",
   },
   robots: {

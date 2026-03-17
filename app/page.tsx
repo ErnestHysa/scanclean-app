@@ -11,7 +11,7 @@ import Image from "next/image"
 import { BarcodeScanner, ScannerTrigger } from "@/components/scanner/barcode-scanner"
 import { ScanResult } from "@/components/scanner/scan-result"
 import { Product } from "@/types"
-import { Leaf, Menu, Search, Sparkles, Shield, Zap, X, Loader2 } from "lucide-react"
+import { CheckCircle, Leaf, Menu, Search, Sparkles, Shield, Zap, X, Loader2 } from "lucide-react"
 
 export default function HomePage() {
   const [showScanner, setShowScanner] = useState(false)
@@ -54,9 +54,41 @@ export default function HomePage() {
     }
   }, [])
 
+  // Saved items state
+  const [savedItems, setSavedItems] = useState<string[]>([])
+  const [showSavedToast, setShowSavedToast] = useState(false)
+
+  // Load saved items from localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("scanclean-saved-items")
+      if (saved) {
+        setSavedItems(JSON.parse(saved))
+      }
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, [])
+
   const handleSaveProduct = () => {
-    // TODO: Implement save to user's list
-    console.log("Saving product:", scannedProduct?.id)
+    if (!scannedProduct) return
+
+    // Check if already saved
+    if (savedItems.includes(scannedProduct.id)) {
+      // Remove from saved
+      const updated = savedItems.filter(id => id !== scannedProduct.id)
+      setSavedItems(updated)
+      localStorage.setItem("scanclean-saved-items", JSON.stringify(updated))
+    } else {
+      // Add to saved
+      const updated = [...savedItems, scannedProduct.id]
+      setSavedItems(updated)
+      localStorage.setItem("scanclean-saved-items", JSON.stringify(updated))
+
+      // Show toast notification
+      setShowSavedToast(true)
+      setTimeout(() => setShowSavedToast(false), 2000)
+    }
   }
 
   const handleCloseResult = () => {
@@ -67,25 +99,39 @@ export default function HomePage() {
 
   // Debounced search
   useEffect(() => {
-    const timeoutId = setTimeout(async () => {
-      if (searchQuery.trim().length >= 3) {
-        setIsSearching(true)
-        try {
-          const response = await fetch(`/api/products/search?q=${encodeURIComponent(searchQuery.trim())}`)
-          const data = await response.json()
+    // Immediately clear results when query changes (fixes stale results bug)
+    if (searchQuery.trim() === "") {
+      setSearchResults([])
+      setShowSearchResults(false)
+      return
+    }
 
-          if (data.success && data.data.products) {
-            setSearchResults(data.data.products)
-            setShowSearchResults(true)
-          }
-        } catch {
-          // Silently fail on search error
-        } finally {
-          setIsSearching(false)
+    // If query is too short, clear results immediately
+    if (searchQuery.trim().length < 3) {
+      setSearchResults([])
+      setShowSearchResults(false)
+      return
+    }
+
+    const timeoutId = setTimeout(async () => {
+      setIsSearching(true)
+      try {
+        const response = await fetch(`/api/products/search?q=${encodeURIComponent(searchQuery.trim())}`)
+        const data = await response.json()
+
+        if (data.success && data.data.products) {
+          setSearchResults(data.data.products)
+          setShowSearchResults(true)
+        } else {
+          setSearchResults([])
+          setShowSearchResults(false)
         }
-      } else {
+      } catch {
+        // On error, keep showing loading state but show empty results
         setSearchResults([])
-        setShowSearchResults(false)
+        setShowSearchResults(true)
+      } finally {
+        setIsSearching(false)
       }
     }, 300)
 
@@ -118,7 +164,16 @@ export default function HomePage() {
           alternatives={alternatives}
           onSave={handleSaveProduct}
           onClose={handleCloseResult}
+          isSaved={scannedProduct ? savedItems.includes(scannedProduct.id) : false}
         />
+      )}
+
+      {/* Saved Items Toast */}
+      {showSavedToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 bg-green-600 text-white rounded-2xl shadow-lg flex items-center gap-2 animate-fade-in">
+          <CheckCircle className="w-5 h-5" />
+          <span className="font-semibold">Product saved!</span>
+        </div>
       )}
 
       {/* Header */}
@@ -189,8 +244,12 @@ export default function HomePage() {
                 <X className="w-4 h-4 text-gray-400" />
               </button>
             )}
+            {/* Loading indicator - more visible */}
             {isSearching && (
-              <Loader2 className="w-5 h-5 text-green-500 animate-spin" />
+              <div className="flex items-center gap-2 text-sm text-green-600">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span className="hidden sm:inline">Searching...</span>
+              </div>
             )}
           </div>
 
@@ -237,8 +296,26 @@ export default function HomePage() {
 
           {showSearchResults && searchResults.length === 0 && searchQuery.length >= 3 && !isSearching && (
             <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-6 text-center">
-              <p className="text-gray-600">No products found for &quot;{searchQuery}&quot;</p>
-              <p className="text-sm text-gray-500 mt-1">Try the barcode scanner instead</p>
+              <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <Search className="w-6 h-6 text-gray-400" />
+              </div>
+              <p className="text-gray-600 font-medium">No products found for &quot;{searchQuery}&quot;</p>
+              <p className="text-sm text-gray-500 mt-1">Try checking the barcode or a different search term</p>
+            </div>
+          )}
+
+          {/* Loading Skeleton */}
+          {isSearching && searchQuery.length >= 3 && (
+            <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-gray-100 p-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center gap-3 p-3 border-b border-gray-100 last:border-0">
+                  <div className="w-12 h-12 bg-gray-100 rounded-lg animate-pulse" />
+                  <div className="flex-1">
+                    <div className="h-4 bg-gray-100 rounded w-3/4 mb-2 animate-pulse" />
+                    <div className="h-3 bg-gray-100 rounded w-1/2 animate-pulse" />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

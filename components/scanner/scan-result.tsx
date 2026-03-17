@@ -8,7 +8,7 @@
 
 import Image from "next/image"
 import { Product } from "@/types"
-import { AlertTriangle, CheckCircle, Leaf, ShoppingBag, X, Sparkles, TrendingDown } from "lucide-react"
+import { AlertTriangle, Bookmark, BookmarkCheck, CheckCircle, Leaf, ShoppingBag, X, Sparkles, TrendingDown } from "lucide-react"
 import { getHealthGrade, formatCurrency } from "@/lib/utils"
 
 interface ScanResultProps {
@@ -22,6 +22,7 @@ interface ScanResultProps {
   onClose?: () => void
   onViewAlternatives?: () => void
   alternatives?: Product[]
+  isSaved?: boolean
 }
 
 export function ScanResult({
@@ -30,6 +31,7 @@ export function ScanResult({
   onClose,
   onViewAlternatives,
   alternatives = [],
+  isSaved = false,
 }: ScanResultProps) {
   const healthGrade = getHealthGrade(product.health_score)
   const severeFlags = product.flags.filter(f => f.severity === "severe" || f.severity === "high")
@@ -344,9 +346,23 @@ export function ScanResult({
               {onSave && (
                 <button
                   onClick={onSave}
-                  className="flex-1 py-3 bg-gray-100 text-gray-900 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
+                  className={`flex-1 py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
+                    isSaved
+                      ? "bg-green-500 text-white hover:bg-green-600"
+                      : "bg-gray-100 text-gray-900 hover:bg-gray-200"
+                  }`}
                 >
-                  Save
+                  {isSaved ? (
+                    <>
+                      <BookmarkCheck className="w-5 h-5" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="w-5 h-5" />
+                      Save
+                    </>
+                  )}
                 </button>
               )}
               {onViewAlternatives && (
